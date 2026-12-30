@@ -1,0 +1,40 @@
+package com.afterline.game
+
+import android.content.Context
+import android.opengl.GLSurfaceView
+import android.os.SystemClock
+import android.view.MotionEvent
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+internal class GameView(context: Context) : GLSurfaceView(context) {
+    init {
+        setEGLContextClientVersion(3)
+        setRenderer(GameRenderer())
+        renderMode = RENDERMODE_CONTINUOUSLY
+        preserveEGLContextOnPause = true
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE,
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+        else -> super.onTouchEvent(event)
+    }
+
+    private class GameRenderer : Renderer {
+        private var lastFrameNanos = 0L
+        override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            NativeBridge.nativeInit(0, 0)
+            lastFrameNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            NativeBridge.nativeResize(width, height)
+        }
+        override fun onDrawFrame(gl: GL10?) {
+            val now = SystemClock.elapsedRealtimeNanos()
+            val delta = if (lastFrameNanos == 0L) 0f else ((now - lastFrameNanos) / 1_000_000_000f).coerceAtMost(0.1f)
+            lastFrameNanos = now
+            NativeBridge.nativeRender(delta)
+        }
+    }
+}
