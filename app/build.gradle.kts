@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val signingStore = System.getenv("ANDROID_KEYSTORE_PATH")
+val signingStorePassword = System.getenv("KEYSTORE_PASSWORD")
+val signingAlias = System.getenv("KEY_ALIAS")
+val signingKeyPassword = System.getenv("KEY_PASSWORD")
+
 android {
     namespace = "com.afterline.game"
     compileSdk = 35
@@ -19,12 +24,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (!signingStore.isNullOrBlank()) {
+            create("permanent") {
+                storeFile = file(signingStore)
+                storePassword = signingStorePassword
+                keyAlias = signingAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
         }
         release {
+            signingConfig = signingConfigs.findByName("permanent")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
