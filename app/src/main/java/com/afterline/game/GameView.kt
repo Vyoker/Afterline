@@ -15,10 +15,17 @@ internal class GameView(context: Context) : GLSurfaceView(context) {
         preserveEGLContextOnPause = true
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE,
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
-        else -> super.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val action = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> 0
+            MotionEvent.ACTION_MOVE -> 1
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP,
+            MotionEvent.ACTION_CANCEL -> 2
+            else -> return super.onTouchEvent(event)
+        }
+        val index = if (action == 1) 0 else event.actionIndex
+        NativeBridge.nativeTouch(action, event.getX(index), event.getY(index))
+        return true
     }
 
     private class GameRenderer : Renderer {

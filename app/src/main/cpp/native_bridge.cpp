@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <string>
 #include "engine/Engine.h"
 
 namespace { afterline::Engine engine; }
@@ -18,3 +19,20 @@ Java_com_afterline_game_NativeBridge_nativeRender(JNIEnv*, jobject, jfloat delta
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_afterline_game_NativeBridge_nativeShutdown(JNIEnv*, jobject) { engine.shutdown(); }
+extern "C" JNIEXPORT void JNICALL
+Java_com_afterline_game_NativeBridge_nativeTouch(JNIEnv*, jobject, jint action, jfloat x, jfloat y) {
+    engine.touch(action, x, y);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_afterline_game_NativeBridge_nativeAttack(JNIEnv*, jobject) { engine.attack(); }
+extern "C" JNIEXPORT void JNICALL
+Java_com_afterline_game_NativeBridge_nativeSetSprint(JNIEnv*, jobject, jboolean sprint) {
+    engine.setSprint(sprint == JNI_TRUE);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_afterline_game_NativeBridge_nativeReset(JNIEnv*, jobject) { engine.reset(); }
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_afterline_game_NativeBridge_nativeState(JNIEnv* env, jobject) {
+    std::string state = engine.state();
+    return env->NewStringUTF(state.c_str());
+}

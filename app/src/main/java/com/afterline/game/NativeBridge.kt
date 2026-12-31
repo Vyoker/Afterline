@@ -6,4 +6,9 @@ internal object NativeBridge {
     external fun nativeResize(width: Int, height: Int)
     external fun nativeRender(deltaSeconds: Float)
     external fun nativeShutdown()
+    external fun nativeTouch(action: Int, x: Float, y: Float)
+    external fun nativeAttack()
+    external fun nativeSetSprint(sprint: Boolean)
+    external fun nativeReset()
+    external fun nativeState(): String
 }

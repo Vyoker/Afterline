@@ -2,18 +2,42 @@
 
 Native Android isometric survival game set in a post-apocalyptic Indonesia.
 
+**Survive · Craft · Rebuild** — Bertahan. Jelajahi. Bangun Kembali.
+
+You play VYOKER, a 22-year-old mechanic surviving in an abandoned Indonesian
+kampung: a red-tile-roof house, concrete fence, banana trees, a rusted sedan,
+and infected wandering the cracked road.
+
 ## Technology
-- Kotlin: Android lifecycle, touch input and platform integration
+- Kotlin: Android lifecycle, touch input, HUD overlay
 - C++17 with Android NDK: engine and simulation
 - JNI: Kotlin/C++ bridge
-- OpenGL ES 3.0: rendering
+- OpenGL ES 3.0: isometric rendering (procedural, no texture assets yet)
 - Gradle + CMake: build system
 - GitHub Actions: automated APK build
 
 ## Current milestone
-**v0.1.0 — Native Engine Foundation**
+**v0.2.0 — First Playable Kampung**
 
-## Initial target
+- Isometric kampung map (26×26 tiles): house, yard, fence with gate, road,
+  sidewalk, banana trees, rusted car
+- Virtual joystick movement (drag on the left side), sprint toggle or
+  push the joystick fully
+- 7 infected with wander/chase AI, melee attack with crowbar swing,
+  knockback, health bars, kill counter
+- Survival stats: HP, hunger, thirst, fatigue, in-game clock starting
+  14:25, night darkness
+- Pickups: canned food, drinking water, medkit
+- Minimap, HUD status panel, event messages, game over + restart
+- Collision for house, fence, car, and trees; depth-sorted rendering
+
+### Controls
+- Drag left side of the screen: move (push fully to run)
+- **SERANG**: melee attack
+- **LARI**: sprint toggle
+- **ULANG**: restart
+
+## Target
 - Android 8.0 (API 26) or newer
 - ARM64 (arm64-v8a)
 - Offline single-player
@@ -23,3 +47,8 @@ Native Android isometric survival game set in a post-apocalyptic Indonesia.
 Run `gradle assembleDebug` from the repository root, or use the Android Build workflow.
 
 The debug APK is uploaded as the `afterline-debug-apk` workflow artifact.
+
+## Roadmap
+- Sprite-based rendering from the Afterline visual board asset pack
+- Inventory & equipment, crafting, building interiors
+- More kampung blocks, day/night cycle events, save game
