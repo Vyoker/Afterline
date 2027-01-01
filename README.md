@@ -18,7 +18,15 @@ and infected wandering the cracked road.
 - GitHub Actions: automated APK build
 
 ## Current milestone
-**v0.3.0 — Sprite Masuk Gameplay**
+**v0.3.1 — Perbaikan Sprite Hilang**
+
+- Fix atlas UV orientation in `drawSprite`: the atlas is uploaded from
+  Bitmap pixels top-row-first, so sprite rects are sampled with
+  `vt = rect.v0` / `vb = rect.v1`. The inverted sampling in v0.3.0 made
+  top-row sprites (player, infected, trees) sample the empty bottom of
+  the atlas and disappear.
+
+### Previously: v0.3.0 — Sprite Masuk Gameplay
 
 - Sprite rendering from the Afterline visual board asset pack: VYOKER in
   four directions (front/back/side/three-quarter) with walk bobbing and a
@@ -58,7 +66,9 @@ and infected wandering the cracked road.
 ## Build
 Run `gradle assembleDebug` from the repository root, or use the Android Build workflow.
 
-The debug APK is uploaded as the `afterline-debug-apk` workflow artifact.
+The APK file is named `afterline-v<version>.apk` and uploaded as the
+`afterline-v<version>` workflow artifact (release builds use
+`afterline-v<version>-release`).
 
 ## Roadmap
 - Production sprite sheets (8 directions, consistent walk/run frames),

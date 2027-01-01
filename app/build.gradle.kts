@@ -16,8 +16,8 @@ android {
         applicationId = "com.afterline.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-Wall", "-Wextra") }
@@ -38,7 +38,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-dev"
         }
         release {
             signingConfig = signingConfigs.findByName("permanent")
@@ -56,4 +55,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+// Nama file APK mengikuti versionName: afterline-v<versi>.apk
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("afterline-v${output.versionName.get()}.apk")
+        }
+    }
 }

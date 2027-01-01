@@ -393,8 +393,10 @@ void Engine::drawSprite(Vec2 base, float heightPx, const SpriteRect& rect, bool 
     float y0 = base.y - heightPx, y1 = base.y;
     float ua = flip ? rect.u1 : rect.u0;
     float ub = flip ? rect.u0 : rect.u1;
-    float vt = 1.0F - rect.v0;  // v atlas dari atas, UV GL dari bawah
-    float vb = 1.0F - rect.v1;
+    // Atlas diunggah dari piksel Bitmap baris-atas-dulu, jadi v=0 adalah
+    // baris atas gambar: vertex atas sprite menyampel rect.v0 apa adanya.
+    float vt = rect.v0;
+    float vb = rect.v1;
     pushVertexUv(x0, y0, tint, ua, vt);
     pushVertexUv(x1, y0, tint, ub, vt);
     pushVertexUv(x1, y1, tint, ub, vb);
