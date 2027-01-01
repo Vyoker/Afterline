@@ -34,10 +34,16 @@ jobs:
       - name: Read version
         id: version
         run: echo "name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - name: Rename APK
+        run: |
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            mv "$apk" "app/build/outputs/apk/debug/afterline-v${{ steps.version.outputs.name }}.apk"
+          done
+          ls -l app/build/outputs/apk/debug/
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: afterline-v${{ steps.version.outputs.name }}
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/afterline-v${{ steps.version.outputs.name }}.apk
           if-no-files-found: error
           retention-days: 14

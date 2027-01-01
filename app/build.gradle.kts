@@ -56,12 +56,3 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
-
-// Nama file APK mengikuti versionName: afterline-v<versi>.apk
-androidComponents {
-    onVariants { variant ->
-        variant.outputs.forEach { output ->
-            output.outputFileName.set("afterline-v${output.versionName.get()}.apk")
-        }
-    }
-}
