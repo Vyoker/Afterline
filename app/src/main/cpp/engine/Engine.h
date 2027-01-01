@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -12,10 +13,13 @@ struct Zombie {
     float hitTimer = 0.0F; float wanderAngle = 0.0F; float wanderTimer = 0.0F;
 };
 struct Pickup { Vec2 pos; int type = 0; bool taken = false; };  // 0 makanan, 1 air, 2 medkit
+struct SpriteRect { float u0, v0, u1, v1, aspect; };  // aspect = lebar/tinggi sprite
 
 class Engine {
 public:
     void initialize(int width, int height);
+    // Piksel ARGB dari Bitmap Kotlin; disimpan agar bisa diunggah ulang saat konteks GL dibuat lagi.
+    void setAtlas(const uint32_t* argbPixels, int width, int height);
     void resize(int width, int height);
     void update(float deltaSeconds);
     void render();
@@ -42,6 +46,11 @@ private:
     void drawCar();
     void drawPickup(const Pickup& p);
     void drawCharacter(Vec2 pos, bool zombie, int variant, float walkPhase, float facing, float swing);
+    void pushVertexUv(float x, float y, Color c, float u, float v);
+    // Gambar sprite dengan titik bawah-tengah di base, tinggi heightPx piksel layar.
+    void drawSprite(Vec2 base, float heightPx, const SpriteRect& rect, bool flip, Color tint);
+    void drawCharacterSprite(Vec2 pos, bool zombie, int variant, float walkPhase, Vec2 screenDir, float swing, bool hitFlash);
+    void uploadAtlas();
     void drawHud();
     bool collides(Vec2 pos, float radius) const;
     Vec2 tryMove(Vec2 pos, Vec2 delta, float radius) const;
@@ -53,6 +62,12 @@ private:
     unsigned int program_ = 0;
     unsigned int vbo_ = 0;
     int uniformResolution_ = -1;
+    unsigned int atlasTexture_ = 0;
+    bool atlasReady_ = false;
+    std::vector<uint32_t> atlasPixels_;
+    int atlasWidth_ = 0;
+    int atlasHeight_ = 0;
+    Vec2 moveDir_{0.0F, 1.0F};  // arah gerak pemain di ruang layar
     std::vector<float> vertices_;
 
     static constexpr float kMapSize = 26.0F;

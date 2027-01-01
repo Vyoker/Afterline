@@ -12,12 +12,24 @@ and infected wandering the cracked road.
 - Kotlin: Android lifecycle, touch input, HUD overlay
 - C++17 with Android NDK: engine and simulation
 - JNI: Kotlin/C++ bridge
-- OpenGL ES 3.0: isometric rendering (procedural, no texture assets yet)
+- OpenGL ES 3.0: isometric rendering with a sprite texture atlas
+  (`app/src/main/assets/sprites/atlas.png`), procedural fallback if the atlas fails to load
 - Gradle + CMake: build system
 - GitHub Actions: automated APK build
 
 ## Current milestone
-**v0.2.0 — First Playable Kampung**
+**v0.3.0 — Sprite Masuk Gameplay**
+
+- Sprite rendering from the Afterline visual board asset pack: VYOKER in
+  four directions (front/back/side/three-quarter) with walk bobbing and a
+  melee sprite on **SERANG**, 4 infected variants with hit flash
+- Trees, banana trees, bushes, grass tufts, bench, cart, and pickups
+  (canned food, water, medkit) drawn as sprites, depth-sorted with the
+  house, fence, and car
+- Atlas loaded through Kotlin/Bitmap into the native engine; if loading
+  fails the game falls back to the v0.2.0 procedural rendering
+
+### Previously: v0.2.0 — First Playable Kampung
 
 - Isometric kampung map (26×26 tiles): house, yard, fence with gate, road,
   sidewalk, banana trees, rusted car
@@ -49,6 +61,7 @@ Run `gradle assembleDebug` from the repository root, or use the Android Build wo
 The debug APK is uploaded as the `afterline-debug-apk` workflow artifact.
 
 ## Roadmap
-- Sprite-based rendering from the Afterline visual board asset pack
+- Production sprite sheets (8 directions, consistent walk/run frames),
+  textured ground/roof tiles, sprite house and car
 - Inventory & equipment, crafting, building interiors
 - More kampung blocks, day/night cycle events, save game

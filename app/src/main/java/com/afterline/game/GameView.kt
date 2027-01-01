@@ -1,6 +1,7 @@
 package com.afterline.game
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -10,7 +11,7 @@ import javax.microedition.khronos.opengles.GL10
 internal class GameView(context: Context) : GLSurfaceView(context) {
     init {
         setEGLContextClientVersion(3)
-        setRenderer(GameRenderer())
+        setRenderer(GameRenderer(context.applicationContext))
         renderMode = RENDERMODE_CONTINUOUSLY
         preserveEGLContextOnPause = true
     }
@@ -28,10 +29,24 @@ internal class GameView(context: Context) : GLSurfaceView(context) {
         return true
     }
 
-    private class GameRenderer : Renderer {
+    private class GameRenderer(private val appContext: Context) : Renderer {
         private var lastFrameNanos = 0L
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             NativeBridge.nativeInit(0, 0)
+            // Muat atlas sprite; bila gagal, engine tetap jalan prosedural.
+            try {
+                appContext.assets.open("sprites/atlas.png").use { stream ->
+                    val bitmap = BitmapFactory.decodeStream(stream)
+                    if (bitmap != null) {
+                        val pixels = IntArray(bitmap.width * bitmap.height)
+                        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        NativeBridge.nativeSetAtlas(pixels, bitmap.width, bitmap.height)
+                        bitmap.recycle()
+                    }
+                }
+            } catch (e: Exception) {
+                // Atlas tidak tersedia: fallback prosedural di engine.
+            }
             lastFrameNanos = SystemClock.elapsedRealtimeNanos()
         }
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {

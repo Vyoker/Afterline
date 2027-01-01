@@ -20,6 +20,27 @@ Vec2 normalize(Vec2 v) {
 }
 Color shade(Color c, float f) { return {clampf(c.r * f, 0, 1), clampf(c.g * f, 0, 1), clampf(c.b * f, 0, 1), c.a}; }
 
+// Rect UV atlas 1024x1024 (assets/sprites/atlas.png), v diukur dari atas gambar.
+constexpr SpriteRect kPlayerFront{0.003906F, 0.003906F, 0.099609F, 0.263672F, 98.0F / 266.0F};
+constexpr SpriteRect kPlayerBack{0.103516F, 0.003906F, 0.196289F, 0.261719F, 95.0F / 264.0F};
+constexpr SpriteRect kPlayerThreeQuarter{0.200195F, 0.003906F, 0.284180F, 0.260742F, 86.0F / 263.0F};
+constexpr SpriteRect kPlayerSide{0.288086F, 0.003906F, 0.364258F, 0.259766F, 78.0F / 262.0F};
+constexpr SpriteRect kPlayerMelee{0.346680F, 0.267578F, 0.486328F, 0.421875F, 143.0F / 158.0F};
+constexpr SpriteRect kInfected[4] = {
+    {0.661133F, 0.003906F, 0.741211F, 0.240234F, 82.0F / 242.0F},
+    {0.745117F, 0.003906F, 0.821289F, 0.236328F, 78.0F / 238.0F},
+    {0.368164F, 0.003906F, 0.473633F, 0.251953F, 108.0F / 254.0F},
+    {0.825195F, 0.003906F, 0.916992F, 0.216797F, 94.0F / 218.0F}};
+constexpr SpriteRect kTree{0.477539F, 0.003906F, 0.657227F, 0.246094F, 184.0F / 248.0F};
+constexpr SpriteRect kBanana{0.003906F, 0.267578F, 0.164062F, 0.470703F, 164.0F / 208.0F};
+constexpr SpriteRect kBush{0.150391F, 0.474609F, 0.217773F, 0.571289F, 69.0F / 99.0F};
+constexpr SpriteRect kGrassTuft{0.501953F, 0.474609F, 0.573242F, 0.549805F, 73.0F / 77.0F};
+constexpr SpriteRect kBench{0.261719F, 0.474609F, 0.378906F, 0.557617F, 120.0F / 85.0F};
+constexpr SpriteRect kCart{0.835938F, 0.267578F, 0.954102F, 0.386719F, 121.0F / 122.0F};
+constexpr SpriteRect kPickupFood{0.449219F, 0.474609F, 0.498047F, 0.552734F, 50.0F / 80.0F};
+constexpr SpriteRect kPickupWater{0.221680F, 0.474609F, 0.257812F, 0.570312F, 37.0F / 98.0F};
+constexpr SpriteRect kPickupMedkit{0.382812F, 0.474609F, 0.445312F, 0.555664F, 64.0F / 83.0F};
+
 unsigned int compileShader(unsigned int type, const char* source) {
     unsigned int shader = glCreateShader(type);
     glShaderSource(shader, 1, &source, nullptr);
@@ -43,20 +64,37 @@ void Engine::initialize(int width, int height) {
         "#version 300 es\n"
         "layout(location=0) in vec2 aPos;\n"
         "layout(location=1) in vec4 aColor;\n"
+        "layout(location=2) in vec2 aUv;\n"
+        "layout(location=3) in float aUseTex;\n"
         "uniform vec2 uResolution;\n"
         "out vec4 vColor;\n"
+        "out vec2 vUv;\n"
+        "out float vUseTex;\n"
         "void main(){\n"
         "  vec2 clip = vec2(aPos.x / uResolution.x * 2.0 - 1.0,\n"
         "                   1.0 - aPos.y / uResolution.y * 2.0);\n"
         "  gl_Position = vec4(clip, 0.0, 1.0);\n"
         "  vColor = aColor;\n"
+        "  vUv = aUv;\n"
+        "  vUseTex = aUseTex;\n"
         "}\n";
     const char* fragmentSource =
         "#version 300 es\n"
         "precision mediump float;\n"
         "in vec4 vColor;\n"
+        "in vec2 vUv;\n"
+        "in float vUseTex;\n"
+        "uniform sampler2D uAtlas;\n"
         "out vec4 fragColor;\n"
-        "void main(){ fragColor = vColor; }\n";
+        "void main(){\n"
+        "  vec4 c = vColor;\n"
+        "  if (vUseTex > 0.5) {\n"
+        "    vec4 tex = texture(uAtlas, vUv);\n"
+        "    if (tex.a < 0.02) discard;\n"
+        "    c = tex * vColor;\n"
+        "  }\n"
+        "  fragColor = c;\n"
+        "}\n";
     unsigned int vs = compileShader(GL_VERTEX_SHADER, vertexSource);
     unsigned int fs = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
     program_ = glCreateProgram();
@@ -66,6 +104,9 @@ void Engine::initialize(int width, int height) {
     glDeleteShader(vs);
     glDeleteShader(fs);
     uniformResolution_ = glGetUniformLocation(program_, "uResolution");
+    atlasReady_ = false;
+    atlasTexture_ = 0;
+    uploadAtlas();
     glGenBuffers(1, &vbo_);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -80,7 +121,37 @@ void Engine::resize(int width, int height) {
     if (width_ > 0 && height_ > 0) glViewport(0, 0, width_, height_);
 }
 
-void Engine::shutdown() { initialized_ = false; }
+void Engine::setAtlas(const uint32_t* argbPixels, int width, int height) {
+    if (argbPixels == nullptr || width <= 0 || height <= 0) return;
+    atlasPixels_.assign(argbPixels, argbPixels + static_cast<size_t>(width) * height);
+    atlasWidth_ = width;
+    atlasHeight_ = height;
+    if (initialized_) uploadAtlas();
+}
+
+void Engine::uploadAtlas() {
+    atlasReady_ = false;
+    if (atlasPixels_.empty() || atlasWidth_ <= 0 || atlasHeight_ <= 0) return;
+    std::vector<unsigned char> rgba(atlasPixels_.size() * 4);
+    for (size_t i = 0; i < atlasPixels_.size(); ++i) {
+        uint32_t p = atlasPixels_[i];  // ARGB dari Bitmap Android
+        rgba[i * 4 + 0] = static_cast<unsigned char>((p >> 16) & 0xFF);
+        rgba[i * 4 + 1] = static_cast<unsigned char>((p >> 8) & 0xFF);
+        rgba[i * 4 + 2] = static_cast<unsigned char>(p & 0xFF);
+        rgba[i * 4 + 3] = static_cast<unsigned char>((p >> 24) & 0xFF);
+    }
+    if (atlasTexture_ == 0) glGenTextures(1, &atlasTexture_);
+    glBindTexture(GL_TEXTURE_2D, atlasTexture_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, atlasWidth_, atlasHeight_, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    atlasReady_ = glGetError() == GL_NO_ERROR;
+}
+
+void Engine::shutdown() { initialized_ = false; atlasReady_ = false; }
 
 void Engine::reset() {
     player_ = {11.0F, 13.0F};
@@ -108,6 +179,8 @@ void Engine::reset() {
     bananas_ = {{10.5F, 3.2F}, {12.2F, 5.2F}, {3.4F, 12.0F}, {16.0F, 20.5F}, {21.5F, 15.0F}};
     for (Vec2 t : trees_) solids_.push_back({t.x - 0.22F, t.y - 0.22F, 0.44F, 0.44F});
     for (Vec2 t : bananas_) solids_.push_back({t.x - 0.2F, t.y - 0.2F, 0.4F, 0.4F});
+    solids_.push_back({12.45F, 9.35F, 0.7F, 0.3F});   // bangku halaman
+    solids_.push_back({15.25F, 15.95F, 0.5F, 0.5F});  // gerobak trotoar
 
     zombies_.clear();
     const Vec2 spawns[] = {{16.0F, 10.0F}, {19.0F, 16.0F}, {8.0F, 18.0F}, {21.0F, 6.0F},
@@ -221,6 +294,7 @@ void Engine::update(float deltaSeconds) {
             float speed = (running ? 4.4F : 2.7F) * strength;
             if (fatigue_ > 92.0F) speed *= 0.65F;
             player_ = tryMove(player_, {worldDir.x * speed * dt, worldDir.y * speed * dt}, 0.32F);
+            moveDir_ = screenDir;
             if (std::fabs(screenDir.x) > 0.15F) facing_ = screenDir.x > 0.0F ? 1.0F : -1.0F;
             walkPhase_ += dt * (running ? 13.0F : 9.0F);
             moving_ = true;
@@ -306,6 +380,59 @@ Vec2 Engine::iso(float wx, float wy, float wz) const {
 void Engine::pushVertex(float x, float y, Color c) {
     vertices_.push_back(x); vertices_.push_back(y);
     vertices_.push_back(c.r); vertices_.push_back(c.g); vertices_.push_back(c.b); vertices_.push_back(c.a);
+    vertices_.push_back(0.0F); vertices_.push_back(0.0F); vertices_.push_back(0.0F);
+}
+void Engine::pushVertexUv(float x, float y, Color c, float u, float v) {
+    vertices_.push_back(x); vertices_.push_back(y);
+    vertices_.push_back(c.r); vertices_.push_back(c.g); vertices_.push_back(c.b); vertices_.push_back(c.a);
+    vertices_.push_back(u); vertices_.push_back(v); vertices_.push_back(1.0F);
+}
+void Engine::drawSprite(Vec2 base, float heightPx, const SpriteRect& rect, bool flip, Color tint) {
+    float w = heightPx * rect.aspect;
+    float x0 = base.x - w * 0.5F, x1 = base.x + w * 0.5F;
+    float y0 = base.y - heightPx, y1 = base.y;
+    float ua = flip ? rect.u1 : rect.u0;
+    float ub = flip ? rect.u0 : rect.u1;
+    float vt = 1.0F - rect.v0;  // v atlas dari atas, UV GL dari bawah
+    float vb = 1.0F - rect.v1;
+    pushVertexUv(x0, y0, tint, ua, vt);
+    pushVertexUv(x1, y0, tint, ub, vt);
+    pushVertexUv(x1, y1, tint, ub, vb);
+    pushVertexUv(x0, y0, tint, ua, vt);
+    pushVertexUv(x1, y1, tint, ub, vb);
+    pushVertexUv(x0, y1, tint, ua, vb);
+}
+void Engine::drawCharacterSprite(Vec2 pos, bool zombie, int variant, float walkPhase,
+                                 Vec2 screenDir, float swing, bool hitFlash) {
+    Vec2 base = iso(pos.x, pos.y);
+    float th = tileW() * 0.5F;
+    float scale = (zombie && variant == 2) ? 1.25F : 1.0F;
+    float bob = std::fabs(std::sin(walkPhase)) * th * 0.07F;
+    ellipse(base.x, base.y, th * 0.42F * scale, th * 0.15F, {0.0F, 0.0F, 0.0F, 0.38F});
+    Color tint = hitFlash ? Color{1.6F, 0.45F, 0.40F} : Color{1.0F, 1.0F, 1.0F};
+    const SpriteRect* rect = &kPlayerFront;
+    bool flip = false;
+    float heightPx = th * 2.05F * scale;
+    if (zombie) {
+        rect = &kInfected[((variant % 4) + 4) % 4];
+        flip = screenDir.x < 0.0F;
+    } else if (swing > 0.0F) {
+        rect = &kPlayerMelee;
+        flip = facing_ < 0.0F;
+        heightPx = th * 1.55F;
+    } else if (std::fabs(screenDir.x) > std::fabs(screenDir.y) * 1.35F) {
+        rect = &kPlayerSide;
+        flip = screenDir.x < 0.0F;
+    } else if (screenDir.y < -0.30F) {
+        rect = &kPlayerBack;
+        flip = screenDir.x < 0.0F;
+    } else if (std::fabs(screenDir.x) > 0.35F) {
+        rect = &kPlayerThreeQuarter;
+        flip = screenDir.x < 0.0F;
+    }
+    drawSprite({base.x, base.y - bob}, heightPx, *rect, flip, tint);
+    if (!zombie && hurtTimer_ > 0.0F)
+        ellipse(base.x, base.y - th * 1.0F, th * 0.55F, th * 0.75F, {0.85F, 0.15F, 0.10F, 0.22F});
 }
 void Engine::tri(float x1, float y1, float x2, float y2, float x3, float y3, Color c) {
     pushVertex(x1, y1, c); pushVertex(x2, y2, c); pushVertex(x3, y3, c);
@@ -365,7 +492,10 @@ void Engine::drawGround() {
                 float tw = tileW();
                 ellipse(p.x, p.y, tw * 0.16F, tw * 0.055F, {0.0F, 0.0F, 0.0F, 0.16F});
             }
-            if (hash % 7U == 0U && !(y >= 16 && y <= 20)) {
+            if (atlasReady_ && hash % 4U == 0U && !(y >= 16 && y <= 20)) {
+                Vec2 p = iso(x + 0.5F, y + 0.62F);
+                drawSprite(p, tileW() * 0.5F * 0.55F, kGrassTuft, (hash % 8U) == 0U, {1.0F, 1.0F, 1.0F, 0.9F});
+            } else if (hash % 7U == 0U && !(y >= 16 && y <= 20)) {
                 Vec2 p = iso(x + 0.30F, y + 0.65F);
                 float th2 = tileW() * 0.5F;
                 for (int b = -1; b <= 1; ++b)
@@ -564,7 +694,7 @@ void Engine::drawHud() {
 void Engine::render() {
     if (!initialized_ || width_ <= 0 || height_ <= 0) return;
     vertices_.clear();
-    vertices_.reserve(60000);
+    vertices_.reserve(90000);
 
     drawGround();
 
@@ -583,16 +713,58 @@ void Engine::render() {
         }});
     }
     items.push_back({20.4F, [this] { drawCar(); }});
-    for (Vec2 t : trees_) items.push_back({t.x + t.y, [this, t] { drawTree(t.x, t.y, false, 1.15F); }});
-    for (Vec2 t : bananas_) items.push_back({t.x + t.y, [this, t] { drawTree(t.x, t.y, true, 1.0F); }});
+    for (Vec2 t : trees_) items.push_back({t.x + t.y, [this, t] {
+        if (atlasReady_) {
+            Vec2 base = iso(t.x, t.y);
+            float th = tileW() * 0.5F;
+            ellipse(base.x, base.y, th * 0.62F, th * 0.20F, {0.0F, 0.0F, 0.0F, 0.30F});
+            drawSprite(base, th * 2.75F, kTree, false, {1.0F, 1.0F, 1.0F});
+        } else drawTree(t.x, t.y, false, 1.15F);
+    }});
+    for (Vec2 t : bananas_) items.push_back({t.x + t.y, [this, t] {
+        if (atlasReady_) {
+            Vec2 base = iso(t.x, t.y);
+            float th = tileW() * 0.5F;
+            ellipse(base.x, base.y, th * 0.55F, th * 0.18F, {0.0F, 0.0F, 0.0F, 0.30F});
+            drawSprite(base, th * 2.30F, kBanana, false, {1.0F, 1.0F, 1.0F});
+        } else drawTree(t.x, t.y, true, 1.0F);
+    }});
+    if (atlasReady_) {
+        const Vec2 bushes[] = {{3.2F, 8.6F}, {13.1F, 4.1F}, {9.8F, 13.1F}, {18.2F, 9.4F}, {6.4F, 15.2F}, {21.8F, 13.6F}};
+        for (Vec2 b : bushes) items.push_back({b.x + b.y, [this, b] {
+            drawSprite(iso(b.x, b.y), tileW() * 0.5F * 0.85F, kBush, false, {1.0F, 1.0F, 1.0F});
+        }});
+        items.push_back({12.8F + 9.5F, [this] {
+            Vec2 base = iso(12.8F, 9.5F);
+            ellipse(base.x, base.y, tileW() * 0.30F, tileW() * 0.09F, {0.0F, 0.0F, 0.0F, 0.30F});
+            drawSprite(base, tileW() * 0.5F * 0.95F, kBench, false, {1.0F, 1.0F, 1.0F});
+        }});
+        items.push_back({15.5F + 16.2F, [this] {
+            Vec2 base = iso(15.5F, 16.2F);
+            ellipse(base.x, base.y, tileW() * 0.30F, tileW() * 0.09F, {0.0F, 0.0F, 0.0F, 0.30F});
+            drawSprite(base, tileW() * 0.5F * 1.25F, kCart, false, {1.0F, 1.0F, 1.0F});
+        }});
+    }
     for (const Pickup& p : pickups_)
-        if (!p.taken) items.push_back({p.pos.x + p.pos.y - 0.01F, [this, p] { drawPickup(p); }});
+        if (!p.taken) items.push_back({p.pos.x + p.pos.y - 0.01F, [this, p] {
+            if (atlasReady_) {
+                Vec2 base = iso(p.pos.x, p.pos.y);
+                float th = tileW() * 0.5F;
+                ellipse(base.x, base.y, th * 0.34F, th * 0.12F, {0.0F, 0.0F, 0.0F, 0.35F});
+                ellipse(base.x, base.y - th * 0.05F, th * 0.40F, th * 0.15F, {1.0F, 0.85F, 0.35F, 0.25F});
+                const SpriteRect& rect = p.type == 0 ? kPickupFood : (p.type == 1 ? kPickupWater : kPickupMedkit);
+                drawSprite(base, th * 0.72F, rect, false, {1.0F, 1.0F, 1.0F});
+            } else drawPickup(p);
+        }});
     for (const Zombie& z : zombies_) {
         if (z.hp <= 0.0F) continue;
         float phase = walkPhase_ * 0.7F + z.pos.x * 2.0F + z.pos.y;
         float face = (player_.x - player_.y) >= (z.pos.x - z.pos.y) ? 1.0F : -1.0F;
-        items.push_back({z.pos.x + z.pos.y, [this, z, phase, face] {
-            drawCharacter(z.pos, true, z.variant, phase, face, 0.0F);
+        Vec2 zDir = normalize({(player_.x - z.pos.x) - (player_.y - z.pos.y),
+                               ((player_.x - z.pos.x) + (player_.y - z.pos.y)) * 0.5F});
+        items.push_back({z.pos.x + z.pos.y, [this, z, phase, face, zDir] {
+            if (atlasReady_) drawCharacterSprite(z.pos, true, z.variant, phase, zDir, 0.0F, z.hitTimer > 0.55F);
+            else drawCharacter(z.pos, true, z.variant, phase, face, 0.0F);
             if (z.hp < 30.0F) {
                 Vec2 base = iso(z.pos.x, z.pos.y);
                 float th = tileW() * 0.5F;
@@ -603,7 +775,10 @@ void Engine::render() {
         }});
     }
     items.push_back({player_.x + player_.y, [this] {
-        drawCharacter(player_, false, 0, moving_ ? walkPhase_ : 0.0F, facing_, swingTimer_);
+        if (atlasReady_)
+            drawCharacterSprite(player_, false, 0, moving_ ? walkPhase_ : 0.0F, moveDir_, swingTimer_, false);
+        else
+            drawCharacter(player_, false, 0, moving_ ? walkPhase_ : 0.0F, facing_, swingTimer_);
     }});
     std::sort(items.begin(), items.end(), [](const Drawable& a, const Drawable& b) { return a.depth < b.depth; });
     for (auto& item : items) item.draw();
@@ -613,17 +788,29 @@ void Engine::render() {
     glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(program_);
     glUniform2f(uniformResolution_, static_cast<float>(width_), static_cast<float>(height_));
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, atlasReady_ ? atlasTexture_ : 0);
+    glUniform1i(glGetUniformLocation(program_, "uAtlas"), 0);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, static_cast<long>(vertices_.size() * sizeof(float)),
                  vertices_.data(), GL_DYNAMIC_DRAW);
+    const int stride = 9 * static_cast<int>(sizeof(float));
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 6 * static_cast<int>(sizeof(float)), nullptr);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride, nullptr);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 6 * static_cast<int>(sizeof(float)),
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride,
                           reinterpret_cast<void*>(2 * sizeof(float)));
-    glDrawArrays(GL_TRIANGLES, 0, static_cast<int>(vertices_.size() / 6));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
+                          reinterpret_cast<void*>(6 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride,
+                          reinterpret_cast<void*>(8 * sizeof(float)));
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<int>(vertices_.size() / 9));
     glDisableVertexAttribArray(0);
     glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glDisableVertexAttribArray(3);
 }
 
 }  // namespace afterline

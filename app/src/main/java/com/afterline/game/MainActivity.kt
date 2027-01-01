@@ -46,7 +46,7 @@ class MainActivity : Activity() {
         })
 
         val title = TextView(this).apply {
-            text = "AFTERLINE  v0.2.0"
+            text = "AFTERLINE  v0.3.0"
             setTextColor(Color.WHITE)
             textSize = 17f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
