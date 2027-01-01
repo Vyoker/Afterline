@@ -570,18 +570,19 @@ void Engine::render() {
 
     struct Drawable { float depth; std::function<void()> draw; };
     std::vector<Drawable> items;
-    items.push_back({12.0F, [this] { drawHouse(); }});
-    // pagar keliling halaman
-    items.push_back({2.85F + 8.0F, [this] {
-        isoBox(2.6F, 2.6F, 0.25F, 11.0F, 0.55F, {0.45F, 0.43F, 0.38F}, {0.52F, 0.50F, 0.44F}, {0.40F, 0.38F, 0.33F});
-        isoBox(2.6F, 2.6F, 11.4F, 0.25F, 0.55F, {0.45F, 0.43F, 0.38F}, {0.52F, 0.50F, 0.44F}, {0.40F, 0.38F, 0.33F});
-    }});
-    items.push_back({13.9F + 11.0F, [this] {
-        isoBox(13.75F, 2.6F, 0.25F, 6.0F, 0.55F, {0.45F, 0.43F, 0.38F}, {0.52F, 0.50F, 0.44F}, {0.40F, 0.38F, 0.33F});
-        isoBox(13.75F, 10.2F, 0.25F, 3.4F, 0.55F, {0.45F, 0.43F, 0.38F}, {0.52F, 0.50F, 0.44F}, {0.40F, 0.38F, 0.33F});
-        isoBox(2.6F, 13.6F, 11.4F, 0.25F, 0.55F, {0.45F, 0.43F, 0.38F}, {0.52F, 0.50F, 0.44F}, {0.40F, 0.38F, 0.33F});
-    }});
-    items.push_back({19.8F, [this] { drawCar(); }});
+    // Sort each structure by its front ground corner, not as one combined fence.
+    items.push_back({13.0F, [this] { drawHouse(); }});
+    const Color fenceTop{0.45F, 0.43F, 0.38F};
+    const Color fenceLeft{0.52F, 0.50F, 0.44F};
+    const Color fenceRight{0.40F, 0.38F, 0.33F};
+    for (const Solid& s : solids_) {
+        // The first two solids are the house and car; the next five are fence segments.
+        if (&s < solids_.data() + 2 || &s >= solids_.data() + 7) continue;
+        items.push_back({s.x + s.y + s.w + s.d, [this, s, fenceTop, fenceLeft, fenceRight] {
+            isoBox(s.x, s.y, s.w, s.d, 0.55F, fenceTop, fenceLeft, fenceRight);
+        }});
+    }
+    items.push_back({20.4F, [this] { drawCar(); }});
     for (Vec2 t : trees_) items.push_back({t.x + t.y, [this, t] { drawTree(t.x, t.y, false, 1.15F); }});
     for (Vec2 t : bananas_) items.push_back({t.x + t.y, [this, t] { drawTree(t.x, t.y, true, 1.0F); }});
     for (const Pickup& p : pickups_)
